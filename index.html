@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Próximo destino</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel Standalone -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Three.js -->
+
+    <!-- Lucide Icons (Standalone Script) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow-x: hidden;
+            background: linear-gradient(135deg, #2e1065, #7c3aed);
+            min-height: 100vh;
+        }
+
+
+
+        .card-container {
+            width: 240px;
+            height: 380px;
+            perspective: 1000px;
+            cursor: pointer;
+            /* Initial state for entry animation */
+            opacity: 0;
+            transform: translateY(50px);
+            animation: slideUpFade 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        /* Stronger visual hover - Pop Up */
+        .card-container:hover {
+            transform: translateY(-20px) scale(1.05);
+            z-index: 20;
+        }
+
+        @keyframes slideUpFade {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.4, 0.2, 0.2, 1);
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-front {
+            background: rgba(255, 255, 255, 0.95);
+            z-index: 2;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            z-index: 1;
+        }
+
+        /* Glare effect */
+        .card-glare {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(125deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0.4) 47%, rgba(255, 255, 255, 0) 50%);
+            /* transform: translateX(-100%); */
+            pointer-events: none;
+            z-index: 10;
+            transition: opacity 0.3s;
+            opacity: 0;
+            mix-blend-mode: overlay;
+        }
+
+        .card-container:hover .card-glare {
+            opacity: 0.6;
+        }
+
+        .card-hover-front:hover {
+            background: linear-gradient(to bottom right, #f1f5f9, #e2e8f0);
+        }
+
+        .card-hover-front:hover>div {
+            transform: scale(1.1);
+        }
+
+        .card-hover-back:hover .overlay {
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.4), transparent);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .animate-fadeIn {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        /* Staggered animation delays */
+        .card-container:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .card-container:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .card-container:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        /* Shimmer Effect for Card Front */
+        .card-front::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200%;
+            height: 100%;
+            background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.4) 50%, transparent 60%);
+            transform: translateX(-150%);
+            transition: transform 0.5s;
+            pointer-events: none;
+        }
+
+        .card-container:hover .card-front::after {
+            transform: translateX(100%);
+            transition: transform 0.7s;
+        }
+
+        .card-container:nth-child(4) {
+            animation-delay: 0.4s;
+        }
+
+        @media (max-width: 1200px) {
+            .card-container {
+                width: 200px;
+                height: 320px;
+            }
+        }
+
+        @media (max-width: 968px) {
+            .card-container {
+                width: 160px;
+                height: 260px;
+            }
+        }
+    </style>
+</head>
+
+<body class="min-h-screen text-slate-800 antialiased">
+
+    <div id="root"></div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "react": "https://esm.sh/react@18.2.0",
+                "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+                "lucide-react": "https://esm.sh/lucide-react@0.263.1"
+            }
+        }
+    </script>
+
+
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { Plane, RotateCcw, X, MapPin, Calendar, Euro, Camera } from 'lucide-react';
+
+        const destinations = [
+            {
+                id: 1,
+                name: 'China',
+                image: 'https://www.trotamundosfamily.com/wp-content/uploads/2014/08/skyline-shanghai-01-portada.jpg',
+                description: 'Explora la fascinante mezcla de tradición milenaria y modernidad en el gigante asiático.',
+                duration: '14 días',
+                gallery: [
+                    'https://images.unsplash.com/photo-1508804185872-d7badad00f7d?w=800&q=80',
+                    'https://images.unsplash.com/photo-1547981609-4b6bfe67ca0b?w=800&q=80',
+                    'https://images.unsplash.com/photo-1537923292080-a94d6c78b6e5?w=800&q=80'
+                ],
+                itinerary: [
+                    { day: 'Días 1-4', activity: 'Beijing - Gran Muralla, Ciudad Prohibida, Templo del Cielo' },
+                    { day: 'Días 5-7', activity: 'Xi\'an - Guerreros de Terracota, Muralla Antigua' },
+                    { day: 'Días 8-10', activity: 'Shanghai - Bund, Templo del Buda de Jade, Jardín Yuyuan' },
+                    { day: 'Días 11-12', activity: 'Guilin - Crucero por el río Li, Terrazas de arroz' }
+                ],
+                costs: [
+                    { concept: 'Vuelos', amount: 1200 },
+                    { concept: 'Alojamiento', amount: 840 },
+                    { concept: 'Transporte interno', amount: 300 },
+                    { concept: 'Comidas', amount: 480 },
+                    { concept: 'Actividades y entradas', amount: 350 },
+                    { concept: 'Imprevistos', amount: 230 }
+                ],
+                totalCostDisplay: '1100-1200',
+                popularSites: [
+                    { name: 'Gran Muralla', image: 'https://content-historia.nationalgeographic.com.es/medio/2025/02/19/gran-muralla-china_01cbe21a_250219111818_1280x853.webp' },
+                    { name: 'Ciudad Prohibida', image: 'https://imagenes.20minutos.es/files/image_640_auto/uploads/imagenes/2023/10/11/interior-de-la-ciudad-prohibida-en-tokio.jpeg' },
+                    { name: 'Parque Nacional Zhangjiajie', image: 'https://media-cdn.tripadvisor.com/media/photo-c/1280x250/11/5e/d9/83/waterfall-within-baofeng.jpg' },
+                    { name: 'Shanghai Disneyland', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSCDtkgLVoqra3qwvy-2earxdIB4MpJ6ggQhw&s' }
+                ],
+                pros: ['Viaje Único', 'Sin visado', 'Alojamientos baratos', 'Ciudades Futuristas'],
+                cons: ['Barrera del idioma', 'Necesidad de VPN y SIM', 'Distancia y Jet Lag', 'Ritmo de viaje intenso']
+            },
+            {
+                id: 2,
+                name: 'Polonia',
+                // Krakow Old Town
+                image: 'https://i0.wp.com/milyunviajesporelmundo.com/wp-content/uploads/2021/03/poland2.jpg?fit=1920%2C1178&ssl=1',
+                description: 'Descubre la rica historia, arquitectura medieval y vibrante cultura de Europa Central.',
+                duration: '10 días',
+                gallery: [
+                    'https://images.unsplash.com/photo-1534351590666-13e3e96b5017?w=800&q=80', // Krakow
+                    'https://images.unsplash.com/photo-1565099824688-e93eb20fe622?w=800&q=80', // Warsaw
+                    'https://images.unsplash.com/photo-1605342442646-j632556555?w=800&q=80' // Gdansk/Other
+                ],
+                itinerary: [
+                    { day: 'Días 1-3', activity: 'Cracovia - Casco antiguo, Castillo de Wawel, Barrio judío Kazimierz' },
+                    { day: 'Día 4', activity: 'Auschwitz-Birkenau - Visita al campo de concentración' },
+                    { day: 'Días 5-6', activity: 'Varsovia - Palacio de Cultura, Casco antiguo, Parque Lazienki' },
+                    { day: 'Días 7-8', activity: 'Gdansk - Ciudad vieja, Muelle de madera, Museo de la Segunda Guerra' }
+                ],
+                costs: [
+                    { concept: 'Vuelos', amount: 350 },
+                    { concept: 'Alojamiento', amount: 480 },
+                    { concept: 'Transporte interno', amount: 120 },
+                    { concept: 'Comidas', amount: 320 },
+                    { concept: 'Actividades y entradas', amount: 200 },
+                    { concept: 'Imprevistos', amount: 130 }
+                ],
+                totalCostDisplay: '800-900',
+                popularSites: [
+                    { name: 'Plaza del Mercado', image: 'https://images.unsplash.com/photo-1534351590666-13e3e96b5017?w=400&q=80' },
+                    { name: 'Auschwitz-Birkenau', image: 'https://media.tacdn.com/media/attractions-splice-spp-674x446/14/1c/9f/15.jpg' },
+                    { name: 'Energylandia', image: 'https://thumbnail.pa-community.com/3f/7e/0cd58e3e6c4bd087ab4f32e465e5/e2b8a40ea88ab9119b405ed4ab2b45e7.jpg' },
+                    { name: 'Suntago', image: 'https://parkofpoland.com/build/images/placeholders/attraction/pools/slides/slide1.webp' }
+                ],
+                pros: ['Precios muy asequibles', 'Atracciones y parque acuatico', 'Visitar Auschwitz', 'Coche de alquiler'],
+                cons: ['Clima impredecible', 'Idioma complejo', 'Transporte lento', 'Variedad Cultural']
+            },
+            {
+                id: 3,
+                name: 'Francia',
+                image: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800&q=80',
+                description: 'Sumérgete en el arte, la gastronomía y el romance de la cultura francesa.',
+                duration: '10 días',
+                gallery: [
+                    'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800&q=80',
+                    'https://images.unsplash.com/photo-1549144511-f099e773c147?w=800&q=80',
+                    'https://images.unsplash.com/photo-1534119368236-943c208f81b1?w=800&q=80'
+                ],
+                itinerary: [
+                    { day: 'Días 1-4', activity: 'París - Torre Eiffel, Louvre, Notre Dame, Montmartre' },
+                    { day: 'Días 5-6', activity: 'Valle del Loira - Castillos de Chambord, Chenonceau' },
+                    { day: 'Días 7-8', activity: 'Lyon - Casco antiguo, Basílica de Fourvière, Gastronomía' },
+                    { day: 'Días 9-10', activity: 'Provenza - Campos de lavanda, Aviñón, Gordes' }
+                ],
+                costs: [
+                    { concept: 'Vuelos', amount: 280 },
+                    { concept: 'Alojamiento', amount: 900 },
+                    { concept: 'Transporte interno', amount: 250 },
+                    { concept: 'Comidas', amount: 600 },
+                    { concept: 'Actividades y entradas', amount: 320 },
+                    { concept: 'Imprevistos', amount: 200 }
+                ],
+                totalCostDisplay: '900-1000',
+                popularSites: [
+                    { name: 'Museo del Louvre', image: 'https://images.unsplash.com/photo-1565099824688-e93eb20fe622?w=400&q=80' },
+                    { name: 'Versalles', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRU1SQ2fZoZR8SOF7rrmi7OtOXuTo6ksKUAFg&s' },
+                    { name: 'Disneyland Paris', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQqA958TjFdoDU5QuGn50MWlTAnOpRckg34kA&s' },
+                    { name: 'Mont Saint-Michel', image: 'https://www.parcasterix.fr/sites/default/files/styles/webp_conversion/public/images/spectacles/haut/les%20offrandes%20de%20cl%C3%A9op%C3%A2tre%20%286%29.jpg.webp?itok=fhykVUKS' }
+                ],
+                pros: ['Cultura y parques', 'Gastronomía', 'Variedad de planes', 'Viaje corto'],
+                cons: ['Precios elevados', 'Masificación turística', 'Muy turistico', 'Alojamiento caro']
+            },
+            {
+                id: 4,
+                name: 'Europa Park & Selva Negra',
+                // Updated to main entrance/iconic view
+                image: 'https://cms.w2m.com/dam/Sites/azulmarino/blog/parque-europa-alemania/16141.jpg',
+                description: 'Vive la emoción en el segundo parque temático más grande de Europa.',
+                duration: '4 días o 10 días',
+                gallery: [
+                    'https://images.unsplash.com/photo-1594138247080-95c4e9754588?w=800&q=80',
+                    'https://images.unsplash.com/photo-1623049187310-720138670874?w=800&q=80', // Coaster
+                    'https://images.unsplash.com/photo-1513883049090-d0b7439799bf?w=800&q=80'  // Theme Park Generic
+                ],
+                itinerary: [
+                    { day: 'Día 1', activity: 'Europa Park - Áreas temáticas: Alemania, Francia, España' },
+                    { day: 'Día 2', activity: 'Europa Park - Áreas: Italia, Grecia, Países Nórdicos' },
+                    { day: 'Día 3', activity: 'Rulantica - Parque acuático temático' },
+                    { day: 'Día 4', activity: 'Friburgo - Excursión a la ciudad, Selva Negra' }
+                ],
+                costs: [
+                    { concept: 'Vuelos', amount: 220 },
+                    { concept: 'Alojamiento (Resort)', amount: 560 },
+                    { concept: 'Entradas al parque', amount: 280 },
+                    { concept: 'Comidas', amount: 240 },
+                    { concept: 'Transporte', amount: 80 },
+                    { concept: 'Imprevistos', amount: 120 }
+                ],
+                totalCostDisplay: '400-450 o 900-1000',
+                popularSites: [
+                    { name: 'Selva Negra', image: 'https://media.traveler.es/photos/6613d6fbbc23bee00501bde2/3:2/w_4212,h_2808,c_limit/D3KRAA.jpg' },
+                    { name: 'Europa Park', image: 'https://www.viajarlocuratodo.com/wp-content/uploads/2017/05/europapark.jpg' },
+                    { name: 'Friburgo', image: 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0c/a9/b2/ac/photo4jpg.jpg?w=1200&h=700&s=1' },
+                    { name: 'Rulantica', image: 'https://thumbnail.pa-community.com/9c/80/6f776592303c9001f43251a09496/b2c0d26efdd13d681f437cf35587595b.jpg' }
+                ],
+                pros: ['Mejor parque de Europa', 'Naturaleza y paisajes', 'Ritmo de viaje bajo', 'Mas flexible'],
+                cons: ['Entradas caras', 'Poco reclamo cultural', 'Ubicación algo aislada', 'Demasiada Naturaleza']
+            }
+
+        ];
+
+        // 3D Tilt Component
+        const TiltCard = ({ children, onClick, className, index }) => {
+            const [transform, setTransform] = useState('');
+            const [isHovered, setIsHovered] = useState(false);
+
+            const handleMouseMove = (e) => {
+                if (!isHovered) return;
+
+                const card = e.currentTarget;
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+
+                // Calculate rotation based on cursor position relative to center
+                // Cap the rotation to avoid extreme angles
+                const rotateX = ((y - centerY) / centerY) * -15;
+                const rotateY = ((x - centerX) / centerX) * 15;
+
+                // Add a small scale effect for "pop"
+                setTransform(`perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.05, 1.05, 1.05)`);
+            };
+
+            const handleMouseEnter = () => {
+                setIsHovered(true);
+            };
+
+            const handleMouseLeave = () => {
+                setIsHovered(false);
+                setTransform('');
+            };
+
+            return (
+                <div
+                    className={`${className} transition-all duration-200 ease-out`}
+                    onClick={onClick}
+                    onMouseMove={handleMouseMove}
+                    onMouseEnter={handleMouseEnter}
+                    onMouseLeave={handleMouseLeave}
+                    style={{
+                        transform: transform || 'perspective(1000px) rotateX(0) rotateY(0) scale3d(1, 1, 1)',
+                        // If not hovering (resetting), use a slower transition for smoothness.
+                        // If hovering (moving), use no transition or very fast to follow cursor.
+                        transition: isHovered ? 'none' : 'transform 0.5s ease-out'
+                    }}
+                >
+                    {children}
+                </div>
+            );
+        };
+
+        function TravelReveal() {
+            const [revealed, setRevealed] = useState([false, false, false, false]);
+            const [selectedDestination, setSelectedDestination] = useState(null);
+            const [expandedImage, setExpandedImage] = useState(null);
+            const [isPickingRandom, setIsPickingRandom] = useState(false);
+            const [pickingIndex, setPickingIndex] = useState(-1);
+
+            const handleReveal = (index) => {
+                const newRevealed = [...revealed];
+                newRevealed[index] = true;
+                setRevealed(newRevealed);
+            };
+
+            const handleCardClick = (index) => {
+                if (revealed[index]) {
+                    setSelectedDestination(destinations[index]);
+                } else {
+                    handleReveal(index);
+                }
+            };
+
+            const handleReset = () => {
+                setRevealed([false, false, false, false]);
+                setSelectedDestination(null);
+                setPickingIndex(-1);
+            };
+
+            const handleRandomPick = () => {
+                if (isPickingRandom) return;
+
+                setIsPickingRandom(true);
+                let currentPick = 0;
+                const totalSteps = 15;
+                let step = 0;
+
+                const interval = setInterval(() => {
+                    setPickingIndex(step % 4);
+                    step++;
+
+                    if (step >= totalSteps) {
+                        clearInterval(interval);
+                        const finalIndex = Math.floor(Math.random() * 4);
+                        setPickingIndex(finalIndex);
+
+                        setTimeout(() => {
+                            const newRevealed = [...revealed];
+                            newRevealed[finalIndex] = true;
+                            setRevealed(newRevealed);
+
+                            setTimeout(() => {
+                                setSelectedDestination(destinations[finalIndex]);
+                                setIsPickingRandom(false);
+                            }, 800);
+                        }, 500);
+                    }
+                }, 100);
+            };
+
+            const getTotalCost = (costs) => {
+                return costs.reduce((sum, item) => sum + item.amount, 0);
+            };
+
+            return (
+                <div className="flex flex-col items-center justify-center p-8 w-full min-h-screen relative z-10">
+                    <div className="max-w-7xl w-full">
+                        <div className="text-center mb-12 space-y-4 animate-fadeIn">
+                            <Plane className="w-16 h-16 mx-auto text-white/90 animate-pulse drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]" />
+                            <h1 className="text-3xl md:text-5xl font-thin text-white tracking-wide uppercase drop-shadow-lg">
+                                ¿Cuál sera nuestro próximo destino?
+                            </h1>
+                            <div className="h-1 w-24 bg-gradient-to-r from-transparent via-white to-transparent mx-auto rounded-full opacity-50"></div>
+                        </div>
+
+                        <div className="flex justify-center items-center gap-8 mb-16 flex-wrap perspective-2000">
+                            {destinations.map((dest, index) => (
+                                <TiltCard
+                                    key={dest.id}
+                                    index={index}
+                                    className={`card-container group ${pickingIndex === index ? 'scale-110 !z-30 ring-4 ring-white/50 rounded-xl shadow-[0_0_30px_rgba(255,255,255,0.4)]' : ''}`}
+                                    onClick={() => handleCardClick(index)}
+                                >
+                                    <div className={`card ${revealed[index] ? 'flipped' : ''}`}>
+                                        <div className="card-face card-front">
+                                            <div className="h-full flex items-center justify-center bg-indigo-600 border-4 border-white/20 transition-all duration-300 relative overflow-hidden shadow-xl">
+                                                <div className="text-9xl font-bold text-white/50 transition-transform duration-300 group-hover:scale-110 relative z-10">
+                                                    ?
+                                                </div>
+                                                <div className="card-glare"></div>
+                                            </div>
+                                        </div>
+
+                                        <div className="card-face card-back">
+                                            <div className="h-full relative overflow-hidden rounded-xl">
+                                                <img src={dest.image} alt={dest.name} className="w-full h-full object-cover" />
+                                                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent flex items-end transition-all duration-300">
+                                                    <div className="p-6 w-full transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+                                                        <h2 className="text-3xl font-light text-white tracking-wide border-b border-white/30 pb-2 mb-1">
+                                                            {dest.name}
+                                                        </h2>
+                                                        <p className="text-white/70 text-sm">Click para detalles</p>
+                                                    </div>
+                                                </div>
+                                                <div className="card-glare"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </TiltCard>
+                            ))}
+                        </div>
+
+                        <div className="flex flex-col md:flex-row justify-center items-center gap-4 z-20 relative">
+                            <button onClick={handleReset}
+                                className="group relative inline-flex items-center gap-3 px-8 py-4 bg-white/10 hover:bg-white/20 text-white rounded-full transition-all duration-300 backdrop-blur-md border border-white/20 hover:border-white/50 hover:shadow-[0_0_20px_rgba(255,255,255,0.2)] overflow-hidden">
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700"></div>
+                                <RotateCcw className="w-5 h-5 group-hover:rotate-180 transition-transform duration-500" />
+                                <span className="tracking-wider font-light">REINICIAR CARTAS</span>
+                            </button>
+
+                            <button onClick={handleRandomPick} disabled={isPickingRandom}
+                                className={`group relative inline-flex items-center gap-3 px-8 py-4 ${isPickingRandom ? 'bg-purple-600/50 cursor-wait' : 'bg-purple-600 hover:bg-purple-500'} text-white rounded-full transition-all duration-300 backdrop-blur-md border border-white/20 hover:border-white/50 hover:shadow-[0_0_20px_rgba(168,85,247,0.4)] overflow-hidden`}>
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700"></div>
+                                <div className={`${isPickingRandom ? 'animate-bounce' : 'group-hover:animate-bounce transform rotate-12'}`}>
+                                    <MapPin className="w-5 h-5" />
+                                </div>
+                                <span className="tracking-wider font-light">{isPickingRandom ? 'ELIGIENDO...' : 'ELEGIR DESTINO ALEATORIO'}</span>
+                            </button>
+                        </div>
+
+                        {revealed.every(r => r) && (
+                            <div className="mt-12 text-center animate-fadeIn">
+                                <p className="text-3xl font-light text-white/90 tracking-wide drop-shadow-md">
+                                    ✨ ¡La aventura comienza ahora! ✨
+                                </p>
+                            </div>
+                        )}
+                    </div>
+
+                    {selectedDestination && (
+                        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-fadeIn"
+                            onClick={() => setSelectedDestination(null)}>
+                            <div className="bg-white/95 rounded-2xl max-w-5xl w-full max-h-[90vh] overflow-y-auto relative shadow-2xl"
+                                onClick={(e) => e.stopPropagation()}
+                                style={{ transform: 'translateZ(0)' }}
+                            >
+                                <button onClick={() => setSelectedDestination(null)}
+                                    className="absolute top-4 right-4 bg-black/10 hover:bg-black/20 rounded-full p-2 transition-colors z-10 backdrop-blur-sm">
+                                    <X className="w-6 h-6 text-white" />
+                                </button>
+
+                                <div className="flex flex-col h-full">
+                                    <div className="relative h-80 w-full shrink-0">
+                                        <img src={selectedDestination.image} alt={selectedDestination.name}
+                                            className="w-full h-full object-cover" />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end">
+                                            <div className="p-8 w-full flex justify-between items-end">
+                                                <div>
+                                                    <h2 className="text-5xl font-thin text-white mb-2">{selectedDestination.name}</h2>
+                                                    <div className="flex items-center gap-2 text-white/90 bg-white/20 backdrop-blur-md px-4 py-1.5 rounded-full w-fit">
+                                                        <Calendar className="w-5 h-5" />
+                                                        <span className="font-medium">{selectedDestination.duration}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-8">
+                                        <p className="text-gray-600 text-lg leading-relaxed mb-10">{selectedDestination.description}</p>
+
+                                        {/* Popular Sites */}
+                                        <div className="mb-12">
+                                            <div className="flex items-center gap-3 mb-6 border-b border-gray-100 pb-2">
+                                                <Camera className="w-6 h-6 text-purple-600" />
+                                                <h3 className="text-2xl font-light text-gray-800">Sitios Populares</h3>
+                                            </div>
+                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                                {selectedDestination.popularSites.map((site, i) => (
+                                                    <div key={i}
+                                                        onClick={() => setExpandedImage(site)}
+                                                        className="group relative overflow-hidden rounded-xl shadow-sm aspect-[3/4] cursor-zoom-in">
+                                                        <img src={site.image} alt={site.name} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                                                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-100 transition-opacity flex items-end p-4">
+                                                            <div className="transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+                                                                <span className="text-white font-medium text-sm leading-tight block">{site.name}</span>
+                                                                <span className="text-white/60 text-[10px] uppercase tracking-widest mt-1 block">Click para ampliar</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Pros & Cons */}
+                                        <div className="mb-16 grid grid-cols-1 md:grid-cols-2 gap-8">
+                                            <div className="bg-green-50/50 p-6 rounded-2xl border border-green-100">
+                                                <h4 className="flex items-center gap-2 font-semibold text-green-800 mb-6">
+                                                    <span className="text-xl">👍</span> Puntos Positivos
+                                                </h4>
+                                                <ul className="space-y-4">
+                                                    {selectedDestination.pros.map((pro, i) => (
+                                                        <li key={i} className="flex gap-3 text-gray-700">
+                                                            <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-green-500 shrink-0"></div>
+                                                            <span>{pro}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                            <div className="bg-amber-50/50 p-6 rounded-2xl border border-amber-100">
+                                                <h4 className="flex items-center gap-2 font-semibold text-amber-800 mb-6">
+                                                    <span className="text-xl">⚠️</span> Puntos Negativos
+                                                </h4>
+                                                <ul className="space-y-4">
+                                                    {selectedDestination.cons.map((con, i) => (
+                                                        <li key={i} className="flex gap-3 text-gray-700">
+                                                            <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></div>
+                                                            <span>{con}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        </div>
+
+                                        {/* Total Price */}
+                                        <div className="border-t border-gray-100 pt-10 text-center">
+                                            <p className="text-gray-500 text-lg mb-2 upppercase tracking-widest font-light">COSTE TOTAL ESTIMADO</p>
+                                            <div className="flex items-center justify-center gap-2 text-purple-900">
+                                                <span className="text-6xl font-bold tracking-tighter">{selectedDestination.totalCostDisplay}</span>
+                                                <span className="text-4xl font-light">€</span>
+                                            </div>
+                                            <p className="text-gray-400 text-sm mt-4">Incluye vuelos, alojamiento y gastos principales · Aprox.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Image Lightbox */}
+                    {expandedImage && (
+                        <div className="fixed inset-0 bg-black/95 z-[100] flex items-center justify-center p-4 md:p-12 animate-fadeIn"
+                            onClick={() => setExpandedImage(null)}>
+                            <button onClick={() => setExpandedImage(null)}
+                                className="absolute top-8 right-8 bg-white/10 hover:bg-white/20 text-white rounded-full p-3 transition-all">
+                                <X className="w-8 h-8" />
+                            </button>
+                            <div className="max-w-6xl w-full h-full flex flex-col items-center justify-center" onClick={e => e.stopPropagation()}>
+                                <img src={expandedImage.image} alt={expandedImage.name}
+                                    className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl" />
+                                <h3 className="text-white text-3xl font-light mt-8 tracking-widest uppercase">{expandedImage.name}</h3>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<TravelReveal />);
+    </script>
+</body>
+
+</html>
